@@ -1,0 +1,34 @@
+name: Development release
+on:
+  push:
+    branches: [main]
+    paths: [module.json, package.json, .github/workflows/release.yml]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: development-release
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm run lint
+      - run: npm test
+      - run: node scripts/release.mjs
+      - name: Publish immutable development assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag="v$(node -p "require('./module.json').version")"
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Release $tag already exists; assets will not be overwritten."
+            exit 0
+          fi
+          gh release create "$tag" dist/module.json dist/module.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Foundry Token Generator $tag (development)" --notes "Experimental development build. Foundry runtime compatibility is not yet verified." --prerelease --latest=false
