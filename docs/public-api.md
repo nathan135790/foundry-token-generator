@@ -1,26 +1,36 @@
-# Public API 0.1.0 (development)
+# Public API 1.1.0 / module 0.2.0
 
-The module emits foundry-token-generator.ready on Foundry ready. Other modules can use optional chaining and register a complete declarative bundle atomically. Use namespaced IDs. Registration conflicts throw; world configuration overrides registered IDs. External registrations live in memory and should be repeated at startup.
+At Foundry ready, the module emits foundry-token-generator.ready. Use the readiness hook or optional access via game.modules.get("foundry-token-generator")?.api. External registrations are in memory, atomic, validated and namespaced; register again on startup. World overrides take precedence over external IDs. Missing dependencies affect the requesting profile, not unrelated profile generation. Registration conflicts throw without modifying the registry.
+
+Methods: registerBundle, registerProfile, registerImagePool, registerNamePool, registerValuePool, registerAttributeDefinition, registerRules (one {id,rules} collection), registerSystemAdapter, getRegisteredSystemAdapters, validateConfiguration, mergeBundles, exportSubset, getRegisteredProfiles, getResolvedProfile, getConfiguration, getEffectiveConfiguration, saveConfiguration, generateNPC, assignProfileToActor, placeNPC, makePermanentNPC, previewSystemIntegration, discoverImages, refreshImageCache, openDashboard. API version 1.1.0 is exposed as apiVersion; version is the module version.
 
 ```js
 Hooks.on("foundry-token-generator.ready", api => {
-  api.registerBundle({schemaVersion: 1, imagePools: [{id:"library:images", entries:[{path:"modules/library/images/human_male_01.webp"}]}], namePools:[{id:"library:names",entries:[{value:"Bob"}]}], profiles:[{id:"library:librarian",occupation:"Librarian",imagePoolIds:["library:images"],fallbackNamePoolIds:["library:names"],automatic:true}]});
+  api.registerBundle({
+    schemaVersion: 1,
+    imagePools: [{id:"library:images",entries:[{path:"modules/library/images/librarian.webp"}]}],
+    namePools: [{id:"library:names",entries:[{value:"Rowan"}]}],
+    attributeDefinitions: [{id:"library:rank",key:"rank",type:"enum",values:["junior","senior"]}],
+    ruleSets: [{id:"library:rules",rules:[{actions:[{type:"assign",target:"rank",value:"junior"}]}]}],
+    profiles: [{id:"library:librarian",occupation:"Librarian",imagePoolIds:["library:images"],fallbackNamePoolIds:["library:names"],attributeDefinitionIds:["library:rank"],ruleSetIds:["library:rules"],automatic:true}]
+  });
 });
 ```
 
-API methods: registerBundle, registerProfile, registerImagePool, registerNamePool (register referenced pools before individual profiles), validateConfiguration, getRegisteredProfiles, getConfiguration, saveConfiguration, assignProfileToActor, generateNPC, placeNPC, makePermanentNPC, discoverImages, refreshImageCache, openDashboard. Rules and distributions are inline in profiles for now. No adapter registration yet.
+The optional integration does not require changing existing maps or using a mandatory dependency. As GM: await api.assignProfileToActor(actor,"library:librarian"); await api.placeNPC(actor,"library:librarian",{x:100,y:100,locked:{gender:"female"}}); use api.makePermanentNPC(token,{reassociate:true}) for conversion. Get a portable bundle: api.exportSubset(api.getEffectiveConfiguration(),{profiles:["library:librarian"]}); it includes parent profiles and all referenced definitions, rules and pools.
 
-As GM:
+System adapter registration is trusted JavaScript supplied by installed modules only, never imported JSON. Adapter contract: {id (namespaced),systemId,supports(version),prepare({options,attributes,source,actorType,preparedAC,version,rng})}. prepare is synchronous and returns {patch:{"relative.system.path":value},itemUuids:[]}; it receives cloned data and must not mutate live documents. Paths are restricted to safe keys and may not overlap or start with system. The bridge writes only synthetic actor system fields; UUID inventory copying currently uses the generic item whitelist. A profile opts in to an adapter by ID. Adapter registration does not automatically enable it.
 
 ```js
-const api = game.modules.get("foundry-token-generator").api;
-const actor = game.actors.getName("Librarian");
-await api.assignProfileToActor(actor,"example:librarian");
-const token=await api.placeNPC(actor,"example:librarian",{x:100,y:100,locked:{gender:"female"}});
-const result=await api.makePermanentNPC(token,{reassociate:true});
-if(result.warning) console.warn(result.warning);
+api.registerSystemAdapter({
+  id:"example:custom",
+  systemId:"example-system",
+  supports: version => version === "1.0.0",
+  prepare: ({attributes}) => ({
+    patch: {"resources.hp.value": attributes.hp},
+    itemUuids: []
+  })
+});
 ```
 
-If another module is unavailable, do not require its pools from an automatic profile. Missing references are validation errors. No secrets may be supplied in public configuration or generated attributes.
-
-The pure mergeBundles(existing,incoming,{policy}) method returns a validated configuration and change preview without modifying either input. Use saveConfiguration only after the GM approves the resulting changes.
+Do not register private information or execute arbitrary imported code. GM permissions are enforced for world mutations and generation. This development API is not yet certified against live Foundry.

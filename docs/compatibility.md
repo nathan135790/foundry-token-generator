@@ -1,7 +1,7 @@
 # Compatibility and verification
 
-Core target: Foundry 13 and 14. Manifest minimum 13; no verified or maximum version asserted. API references: Foundry TokenDocument, ActorDelta, DialogV2, ApplicationV2, ClientSettings and FilePicker documentation for v13/v14.
+Core target Foundry V13/V14, manifest minimum 13; no verified version asserted. Foundry TokenDocument and ActorDelta documentation reviewed. No licensed running Foundry runtime was available. Unit and mocked integration tests do not establish live compatibility.
 
-Node unit and mock integration tests are distinct from actual Foundry runtime tests. No licensed running Foundry instance was available in this development session. No D&D 5e version is verified or supported for mechanical modifications yet. Generic generation does not change mechanical statistics.
+D&D 5e: exact source-model candidate versions 5.3.3 and 6.1.2; opt-in built-in adapter is source-reviewed and mock-tested, not runtime verified. Other versions and systems skip D&D 5e mechanics. Generic core requires no game system integration. See system-adapters.md.
 
-Limitations: automatic generation only for initiating GMs; linked tokens are skipped; simultaneous requests by different GMs and bulk placement can race duplicate-name checks. Configuration is public data only; never include secrets. Missing image paths are not checked during synchronous token creation. Image discovery cache is in memory and manually refreshable. Permanent conversion preserves the synthetic actor's serialized data but has not been tested in Foundry.
+Automatic generation only for initiating GMs, linked tokens skipped, concurrent and bulk duplicate-name races remain. Missing image paths are not checked during synchronous creation. No private storage, no advanced graphical editors. Inventory status is persisted but interrupted operations require manual inspection. Config schema 1 remains backward-compatible; unknown schema versions rejected. Release publication requires a successful main workflow.

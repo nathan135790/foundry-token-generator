@@ -1,0 +1,154 @@
+{
+  "schemaVersion": 1,
+  "profiles": [
+    {
+      "id": "advanced:guard",
+      "occupation": "Guard",
+      "imagePoolIds": [
+        "advanced:images"
+      ],
+      "attributeDefinitionIds": [
+        "advanced:rank",
+        "advanced:hp"
+      ],
+      "ruleSetIds": [
+        "advanced:rank"
+      ],
+      "fallbackNamePoolIds": [
+        "advanced:names"
+      ],
+      "automatic": false,
+      "distributions": {
+        "rank": [
+          {
+            "value": "junior",
+            "weight": 3
+          },
+          {
+            "value": "senior",
+            "weight": 1
+          }
+        ]
+      },
+      "systemIntegration": {
+        "enabled": false,
+        "adapter": "foundry-token-generator:dnd5e",
+        "options": {
+          "hp": {
+            "attribute": "hp"
+          },
+          "ac": 14,
+          "abilities": {
+            "str": {
+              "delta": 1
+            }
+          },
+          "skills": {
+            "prc": 1
+          },
+          "currency": {
+            "gp": {
+              "min": 1,
+              "max": 5
+            }
+          },
+          "rankModifiers": [
+            {
+              "rank": "senior",
+              "hpDelta": 4,
+              "acDelta": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "advanced:scholar-guard",
+      "extends": "advanced:guard",
+      "occupation": "Scholar Guard"
+    }
+  ],
+  "imagePools": [
+    {
+      "id": "advanced:images",
+      "entries": [
+        {
+          "path": "npc-images/guard.webp",
+          "attributes": {
+            "gender": "neutral"
+          }
+        }
+      ]
+    }
+  ],
+  "namePools": [
+    {
+      "id": "advanced:names",
+      "entries": [
+        {
+          "value": "Rowan"
+        },
+        {
+          "value": "Ash"
+        }
+      ]
+    }
+  ],
+  "attributeDefinitions": [
+    {
+      "id": "advanced:rank",
+      "key": "rank",
+      "type": "enum",
+      "values": [
+        "junior",
+        "senior"
+      ],
+      "required": true
+    },
+    {
+      "id": "advanced:hp",
+      "key": "hp",
+      "type": "integer",
+      "min": 1,
+      "max": 100,
+      "required": true
+    }
+  ],
+  "ruleSets": [
+    {
+      "id": "advanced:rank",
+      "rules": [
+        {
+          "id": "senior-hp",
+          "priority": 100,
+          "conditions": {
+            "attribute": "rank",
+            "operator": "equals",
+            "value": "senior"
+          },
+          "actions": [
+            {
+              "type": "number",
+              "target": "hp",
+              "min": 16,
+              "max": 24
+            }
+          ]
+        },
+        {
+          "id": "default-hp",
+          "priority": 0,
+          "actions": [
+            {
+              "type": "number",
+              "target": "hp",
+              "min": 8,
+              "max": 12
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "valuePools": []
+}
