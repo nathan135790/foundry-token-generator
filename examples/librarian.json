@@ -1,0 +1,147 @@
+{
+  "schemaVersion": 1,
+  "profiles": [
+    {
+      "id": "example:librarian",
+      "occupation": "Librarian",
+      "imagePoolIds": [
+        "example:images"
+      ],
+      "metadataDictionary": {
+        "gender": [
+          "male",
+          "female"
+        ],
+        "ancestry": [
+          "human",
+          "elf",
+          "dwarf"
+        ]
+      },
+      "rules": [
+        {
+          "id": "female-elf",
+          "priority": 100,
+          "conditions": {
+            "all": [
+              {
+                "attribute": "gender",
+                "operator": "equals",
+                "value": "female"
+              },
+              {
+                "attribute": "ancestry",
+                "operator": "equals",
+                "value": "elf"
+              }
+            ]
+          },
+          "actions": [
+            {
+              "type": "selectFromPool",
+              "target": "firstName",
+              "poolId": "example:elf-female"
+            }
+          ]
+        },
+        {
+          "id": "female",
+          "priority": 50,
+          "conditions": {
+            "attribute": "gender",
+            "operator": "equals",
+            "value": "female"
+          },
+          "actions": [
+            {
+              "type": "selectFromPool",
+              "target": "firstName",
+              "poolId": "example:female"
+            }
+          ]
+        },
+        {
+          "id": "male",
+          "priority": 50,
+          "conditions": {
+            "attribute": "gender",
+            "operator": "equals",
+            "value": "male"
+          },
+          "actions": [
+            {
+              "type": "selectFromPool",
+              "target": "firstName",
+              "poolId": "example:male"
+            }
+          ]
+        }
+      ],
+      "fallbackNamePoolIds": [
+        "example:neutral"
+      ],
+      "duplicateMode": "scene",
+      "automatic": true
+    }
+  ],
+  "imagePools": [
+    {
+      "id": "example:images",
+      "entries": [
+        {
+          "path": "npc-images/librarians/human_male_01.webp"
+        },
+        {
+          "path": "npc-images/librarians/human_female_01.webp"
+        },
+        {
+          "path": "npc-images/librarians/elf_female_01.webp"
+        }
+      ]
+    }
+  ],
+  "namePools": [
+    {
+      "id": "example:male",
+      "entries": [
+        {
+          "value": "Bob",
+          "attributes": {
+            "gender": "male"
+          }
+        }
+      ]
+    },
+    {
+      "id": "example:female",
+      "entries": [
+        {
+          "value": "Sally",
+          "attributes": {
+            "gender": "female"
+          }
+        }
+      ]
+    },
+    {
+      "id": "example:elf-female",
+      "entries": [
+        {
+          "value": "Elara",
+          "attributes": {
+            "gender": "female",
+            "ancestry": "elf"
+          }
+        }
+      ]
+    },
+    {
+      "id": "example:neutral",
+      "entries": [
+        {
+          "value": "Morgan"
+        }
+      ]
+    }
+  ]
+}

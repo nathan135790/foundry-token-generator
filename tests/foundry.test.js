@@ -1,0 +1,21 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {handlePreCreate,ID,collectUsedNames} from "../src/main.js";
+import {createPermanentActor} from "../src/foundry/permanent-npc.js";
+import {discoverImages,clearImageCache} from "../src/images/discovery.js";
+const fixture=()=>JSON.parse(readFileSync(new URL("../examples/librarian.json",import.meta.url)));
+function setup() {
+ const source={name:"Librarian",getFlag:(_id,k)=>k==="assignment"?{profileId:"example:librarian",enabled:true}:undefined};
+ const token={baseActor:source,actorLink:false,parent:{tokens:[]},getFlag:()=>undefined,updates:[],updateSource(p){this.updates.push(p);}};
+ const warnings=[];
+ const env={isGM:true,userId:"gm",enabled:true,configuration:fixture(),scenes:[],actors:[source],rng:()=>0,uuid:()=>"npc-id",timestamp:()=>"time",warn:e=>warnings.push(e)};
+ return {source,token,env,warnings};
+}
+test("preCreate patches only pending token and synthetic delta",()=>{const {source,token,env}=setup();handlePreCreate(token,{},{},"gm",env);assert.equal(token.updates.length,1);const p=token.updates[0];assert.equal(p.name,"Bob the Librarian");assert.equal(p["delta.name"],p.name);assert.equal(p["flags."+ID+".generated"].id,"npc-id");assert.equal(source.name,"Librarian");});
+test("linked, copied, unassigned and noninitiating requests are untouched",()=>{for(const change of [(t,e)=>t.actorLink=true,(t,e)=>t.getFlag=()=>({complete:true}),(t,e)=>t.baseActor.getFlag=()=>undefined,(t,e)=>e.userId="other",(t,e)=>e.isGM=false,(t,e)=>e.enabled=false]){const {token,env}=setup();change(token,env);handlePreCreate(token,{},{},"gm",env);assert.equal(token.updates.length,0);}});
+test("generation failure does not cancel token placement",()=>{const {token,env,warnings}=setup();env.configuration.imagePools=[];assert.equal(handlePreCreate(token,{},{},"gm",env),undefined);assert.equal(token.updates.length,0);assert.equal(warnings.length,1);});
+test("scene and profile duplicate scopes",()=>{const t={name:"Bob",getFlag:()=>({profileId:"p"})};const a={name:"Sally",getFlag:()=>({profileId:"q"})};const scene={tokens:[t]};assert.deepEqual(collectUsedNames({id:"p",duplicateMode:"scene"},scene,[scene],[a]),["Bob"]);assert.deepEqual(collectUsedNames({id:"p",duplicateMode:"profile"},scene,[scene],[a]),["Bob"]);assert.deepEqual(collectUsedNames({id:"p",duplicateMode:"world"},scene,[scene],[a]),["Bob","Sally"]);});
+test("image discovery caches, filters and refreshes",async()=>{clearImageCache();let calls=0;const picker={browse:async()=>{calls++;return{files:["b.webp","a.png","a.png","x.txt"]};}};const opts={source:"data",path:"npc"};assert.deepEqual(await discoverImages(picker,opts),["a.png","b.webp"]);await discoverImages(picker,opts);assert.equal(calls,1);await discoverImages(picker,{...opts,refresh:true});assert.equal(calls,2);});
+test("permanent conversion copies synthetic state and removes assignment",async()=>{const synthetic={_id:"base",name:"NPC",system:{hp:7},items:[{name:"Sword"}],effects:[{name:"Poisoned"}],flags:{[ID]:{assignment:{enabled:true}}},prototypeToken:{texture:{src:"old.webp"}}};let saved,patch;const token={name:"Bob",texture:{src:"bob.webp"},actorLink:false,getFlag:()=>({complete:true,id:"n"}),actor:{toObject:()=>structuredClone(synthetic)},update:async p=>{patch=p;}};const result=await createPermanentActor(token,{reassociate:true},{id:ID,createActor:async d=>{saved=d;return{id:"new"};}});assert.equal(saved._id,undefined);assert.deepEqual(saved.system,{hp:7});assert.equal(saved.items[0].name,"Sword");assert.equal(saved.effects[0].name,"Poisoned");assert.equal(saved.flags[ID].assignment,undefined);assert.equal(saved.flags[ID].generated.permanent,true);assert.equal(saved.prototypeToken.texture.src,"bob.webp");assert.equal(patch.actorId,"new");assert.equal(result.reassociated,true);assert.equal(synthetic.name,"NPC");});
+test("failed reassociation leaves a valid permanent actor and reports warning",async()=>{const token={name:"Bob",texture:{src:"bob.webp"},getFlag:()=>({complete:true}),actor:{toObject:()=>({})},update:async()=>{throw Error("denied");}};const result=await createPermanentActor(token,{reassociate:true},{id:ID,createActor:async()=>({id:"new"})});assert.equal(result.reassociated,false);assert.match(result.warning,/denied/);});
