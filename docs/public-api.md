@@ -1,4 +1,4 @@
-# Public API 1.1.0 / module 0.2.0
+# Public API 1.1.0 / module 0.2.1
 
 At Foundry ready, the module emits foundry-token-generator.ready. Use the readiness hook or optional access via game.modules.get("foundry-token-generator")?.api. External registrations are in memory, atomic, validated and namespaced; register again on startup. World overrides take precedence over external IDs. Missing dependencies affect the requesting profile, not unrelated profile generation. Registration conflicts throw without modifying the registry.
 
@@ -34,3 +34,12 @@ api.registerSystemAdapter({
 ```
 
 Do not register private information or execute arbitrary imported code. GM permissions are enforced for world mutations and generation. This development API is not yet certified against live Foundry.
+
+## Compatibility policy (development)
+
+- The module version and `apiVersion` are independent. The current public API is 1.1.0; the module is 0.2.1. Depend on the module version in Foundry manifests and inspect `apiVersion` for API feature compatibility.
+- The documented methods, readiness hook, registration format, and schema version are the supported integration surface. Undocumented internals are not supported. Before module 1.0.0, breaking changes remain possible; document them in the changelog and update the API version when the contract changes.
+- From module 1.0.0 onward, the intended API policy is semantic versioning: breaking changes require a major API bump, additive compatible changes a minor bump, and compatible fixes a patch bump. Announce deprecations before removing supported methods where practical. Do not certify this policy as a frozen or runtime-verified contract until acceptance tests pass.
+- Modules must register at startup; registrations are not persisted by the API. Use namespaced IDs and avoid duplicate registrations. For optional integration check availability; for mandatory integration use the README manifest declaration.
+
+See [dependency testing](dependency-testing.md) for a standalone consumer fixture that exercises the readiness hook and public methods without editing world documents.

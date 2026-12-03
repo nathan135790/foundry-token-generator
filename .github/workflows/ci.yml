@@ -21,3 +21,5 @@ jobs:
           path: |
             dist/module.zip
             dist/module.json
+            dist/dependency-test-module.json
+            dist/dependency-test-module.zip

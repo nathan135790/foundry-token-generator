@@ -199,7 +199,7 @@ export function installFoundryBridge() {
     }
     game.settings.registerMenu(ID,"dashboard",{name:"Foundry Token Generator",label:"Open dashboard",hint:"Configure profiles, import images and preview NPCs",icon:"fas fa-users",type:DashboardMenu,restricted:true});
     const api=Object.freeze({
-      version:"0.2.0",apiVersion:"1.1.0",
+      version:"0.2.1",apiVersion:"1.1.0",
       registerBundle,
       registerProfile:profile=>registerBundle({schemaVersion:1,profiles:[profile]}),
       registerImagePool:pool=>registerBundle({schemaVersion:1,imagePools:[pool]}),

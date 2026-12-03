@@ -31,4 +31,4 @@ jobs:
             echo "Release $tag already exists; assets will not be overwritten."
             exit 0
           fi
-          gh release create "$tag" dist/module.json dist/module.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Foundry Token Generator $tag (development)" --notes "Experimental development build. Foundry runtime compatibility is not yet verified." --prerelease --latest=false
+          gh release create "$tag" dist/module.json dist/module.zip dist/dependency-test-module.json dist/dependency-test-module.zip --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "Foundry Token Generator $tag (development)" --notes "Experimental development build. Foundry runtime compatibility is not yet verified." --prerelease --latest=false

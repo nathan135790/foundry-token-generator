@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.1 (development)
+
+- Document required-module manifest and development/stable channel policy.
+- Add separately installable dependency smoke-test fixture, automated packaging and tests, and clean Foundry acceptance checklist.
+- Document public API compatibility policy; no public API changes or live runtime certification.
+- Prepare local-only stable candidate packaging; no stable release authorized or published.
+
 ## 0.2.0 (development)
 
 - Versioned development-only release workflow and matching manifest/ZIP.
