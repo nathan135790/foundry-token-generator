@@ -22,3 +22,7 @@ test("invalid pool reference rejected",()=>{const c=fixture();c.profiles[0].imag
 test("known image conflict rejected",()=>{const c=fixture();c.profiles[0].rules.push({conditions:{attribute:"occupation",operator:"exists"},actions:[{type:"assign",target:"gender",value:"female"}]});assert.throws(()=>generateNPC(c,"example:librarian",{rng:()=>0}),/conflicts/);});
 test("input unchanged",()=>{const c=fixture(),before=JSON.stringify(c);generateNPC(c,"example:librarian",{rng:()=>0});assert.equal(JSON.stringify(c),before);});
 test("missing metadata uses neutral fallback",()=>{const c=fixture();c.imagePools[0].entries=[{path:"unknown.webp"}];assert.equal(generateNPC(c,"example:librarian",{rng:()=>0}).name,"Morgan the Librarian");});
+
+test("image conditions see resolved image metadata",()=>{const c=fixture();c.imagePools[0].entries[0].conditions={attribute:"gender",operator:"equals",value:"male"};assert.equal(generateNPC(c,"example:librarian",{rng:()=>0}).name,"Bob the Librarian");});
+test("demographic weights selected before image counts",()=>{const c=fixture();const p=c.profiles[0];p.mode="demographic-first";p.distributions={gender:[{value:"male",weight:1},{value:"female",weight:3}]};for(let i=0;i<15;i++)c.imagePools[0].entries.push({path:"human_male_"+i+".webp"});assert.equal(generateNPC(c,p.id,{rng:()=>0.5}).attributes.gender,"female");});
+test("unsafe image protocols rejected",()=>{const c=fixture();c.imagePools[0].entries[0].path="javascript:alert(1)";assert.throws(()=>validateConfiguration(c),/Invalid image path/);});

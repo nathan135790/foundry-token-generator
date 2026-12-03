@@ -11,6 +11,7 @@ const safeRecord=(o={})=>{
 };
 const byId=(entries,id)=>entries.find(e=>e.id===id);
 const eligible=(entry,attrs)=>compatible(entry.attributes??{},attrs)&&matches(entry.conditions,attrs);
+const validPath=p=>typeof p==="string"&&p.trim().length>0&&!/^[a-z][a-z0-9+.-]*:/i.test(p)&&!p.startsWith("//")&&!/[\x00-\x1f]/.test(p)||typeof p==="string"&&/^https?:\/\//i.test(p);
 export function validateConfiguration(config) {
   if(config?.schemaVersion!==1) throw new Error("Unsupported schema version");
   for(const key of ["profiles","imagePools","namePools"]) {
@@ -27,12 +28,14 @@ export function validateConfiguration(config) {
     for(const e of p.entries) {
       safeRecord(e.attributes);
       if(e.conditions) validateCondition(e.conditions);
-      if(key==="imagePools" && (typeof e.path!=="string" || !e.path.trim())) throw new Error("Missing image path");
+      if(key==="imagePools" && (!validPath(e.path)||(e.portrait!==undefined&&!validPath(e.portrait)))) throw new Error("Invalid image path");
       if(key==="namePools" && typeof e.value!=="string") throw new Error("Invalid name entry");
     }
   }
   for(const p of config.profiles) {
     if(typeof p.occupation!=="string" || !p.occupation.trim()) throw new Error("Missing occupation");
+    if(p.namingTemplate!==undefined&&typeof p.namingTemplate!=="string") throw new Error("Invalid naming template");
+    if(!["image-first","demographic-first"].includes(p.mode??"image-first")) throw new Error("Invalid generation mode");
     safeRecord(p.defaults); safeRecord(p.distributions); safeRecord(p.metadataDictionary);
     for(const values of Object.values(p.metadataDictionary??{})) if(!Array.isArray(values)||values.some(v=>typeof v!=="string")) throw new Error("Invalid metadata dictionary");
     if(!Array.isArray(p.imagePoolIds)||!p.imagePoolIds.length||p.imagePoolIds.some(id=>!byId(config.imagePools,id))) throw new Error("Missing image pool reference: "+p.id);
@@ -79,7 +82,7 @@ export function generateNPC(config,profileId,{rng=Math.random,locked={},usedName
     const fixed={...locked};
     if(p.mode==="demographic-first") for(const [k,entries] of Object.entries(p.distributions??{})) if(!Object.hasOwn(fixed,k)) fixed[k]=weighted(entries,rng).value;
     const images=p.imagePoolIds.flatMap(id=>byId(config.imagePools,id).entries).map(e=>({...e,attributes:resolveMetadata(e,p.defaults,p.metadataDictionary,p.metadataPrecedence)}));
-    const candidates=images.filter(e=>eligible(e,fixed)&&(e.weight??1)>0);
+    const candidates=images.filter(e=>compatible(e.attributes,fixed)&&matches(e.conditions,{occupation:p.occupation,...e.attributes,...fixed})&&(e.weight??1)>0);
     if(!candidates.length) {
       if(p.mode==="demographic-first"&&attempt+1<maxAttempts) continue;
       throw new Error("No compatible images");
@@ -97,7 +100,7 @@ export function generateNPC(config,profileId,{rng=Math.random,locked={},usedName
         let v;
         if(a.type==="assign") v=a.value;
         if(a.type==="selectFromPool") v=chooseName([a.poolId],config,attrs,rng);
-        if(a.type==="number") v=a.min+weighted([{value:Math.floor(rng()*(a.max-a.min+1))}],()=>0).value;
+        if(a.type==="number") {const draw=rng(); if(!Number.isFinite(draw)||draw<0||draw>=1) throw new Error("RNG must return [0,1)"); v=a.min+Math.floor(draw*(a.max-a.min+1));}
         if(v===undefined) continue;
         if(Object.hasOwn(protectedValues,target)&&!same(v,protectedValues[target])) throw new Error("Rule conflicts with image or locked attribute: "+target);
         attrs[target]=v; appliedRules.push(rule.id); break;
