@@ -1,0 +1,19 @@
+{
+  "id": "foundry-token-generator",
+  "title": "Foundry Token Generator",
+  "description": "Conditional NPC generation framework (development preview).",
+  "version": "0.1.0",
+  "compatibility": {
+    "minimum": "13"
+  },
+  "authors": [
+    {
+      "name": "Nathan135790"
+    }
+  ],
+  "esmodules": [
+    "src/main.js"
+  ],
+  "url": "https://github.com/nathan135790/foundry-token-generator",
+  "license": "LICENSE"
+}
