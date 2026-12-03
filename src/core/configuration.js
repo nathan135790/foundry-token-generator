@@ -69,7 +69,10 @@ export function expandConfiguration(bundle){
     active.add(id);
     const parent=child.extends===undefined?{}:resolve(child.extends);
     const p={...parent,...child,id:child.id};
-    for(const k of ["defaults","distributions","metadataDictionary"]) p[k]={...(parent[k]??{}),...(child[k]??{})};
+    for(const k of ["defaults","distributions","metadataDictionary"]){
+      if(child[k]!==undefined&&(!child[k]||typeof child[k]!=="object"||Array.isArray(child[k])))throw new Error("Invalid "+k);
+      p[k]={...(parent[k]??{}),...(child[k]??{})};
+    }
     p.attributeDefinitionIds=union(parent.attributeDefinitionIds,child.attributeDefinitionIds);
     p.ruleSetIds=union(parent.ruleSetIds,child.ruleSetIds);
     p.rules=mergeRules(parent._inlineRules??[],child.rules??[]);

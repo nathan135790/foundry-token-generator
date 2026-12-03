@@ -41,7 +41,7 @@ function validateRule(c,r){
 }
 function ruleOrder(p,c){
   const rules=[...p.rules].sort((a,b)=>(b.priority??0)-(a.priority??0));
-  const targets=new Set([...Object.keys(p.distributions??{}),...rules.flatMap(r=>r.actions.map(a=>a.target))]);
+  const targets=new Set([...Object.keys(p.distributions??{}),...rules.flatMap(r=>r.actions.map(a=>a.target)),...p._definitions.map(d=>d.key)]);
   if(p.fallbackNamePoolIds?.length)targets.add("firstName");
   const order=orderTargets(targets,t=>{
     const deps=[];
@@ -197,6 +197,8 @@ export function generateNPC(config,profileId,{rng=Math.random,locked={},usedName
         const v=chooseName(p.fallbackNamePoolIds??[],c,attrs,rng,mods.map(({a})=>a));
         if(v!==undefined)attrs[target]=v;
       }
+      const definition=p._definitions.find(d=>d.key===target);
+      if(!Object.hasOwn(attrs,target)&&definition&&Object.hasOwn(definition,"default"))attrs[target]=structuredClone(definition.default);
     }
     for(const d of p._definitions)if(!Object.hasOwn(attrs,d.key)&&Object.hasOwn(d,"default"))attrs[d.key]=structuredClone(d.default);
     checkAttributes(p,attrs,{required:true});

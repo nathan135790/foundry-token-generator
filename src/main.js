@@ -1,44 +1,26 @@
 import {generateNPC,validateConfiguration} from "./core/generator.js";
 import {discoverImages,clearImageCache} from "./images/discovery.js";
 import {createPermanentActor} from "./foundry/permanent-npc.js";
-import {mergeBundles} from "./import-export/bundle.js";
+import {mergeBundles,exportSubset} from "./import-export/bundle.js";
+import {emptyConfiguration,normalizeBundle,resolvedProfile} from "./core/configuration.js";
+import {createRegistry,overlayBundles} from "./api/registry.js";
 export const ID="foundry-token-generator";
-const empty=()=>({schemaVersion:1,profiles:[],imagePools:[],namePools:[]});
+const empty=emptyConfiguration;
 const clone=o=>structuredClone(o);
 const requireGM=()=>{if(!game.user?.isGM) throw new Error("GM permission required");};
-const registered=empty();
-const kinds=["profiles","imagePools","namePools"];
+const registry=createRegistry();
 const escapeHTML=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
 function config() {
-  const world=game.settings.get(ID,"configuration")??empty(), result=empty();
-  for(const kind of kinds) result[kind]=[...new Map([...registered[kind],...world[kind]].map(x=>[x.id,x])).values()];
-  return result;
+  return overlayBundles(registry.snapshot(),game.settings.get(ID,"configuration")??empty());
 }
-function registerBundle(bundle) {
-  if(bundle?.schemaVersion!==1) throw new Error("Unsupported bundle version");
-  const staged=clone(registered);
-  for(const kind of kinds) {
-    for(const item of bundle[kind]??[]) {
-      if(typeof item.id!=="string"||!item.id.includes(":")) throw new Error("External registrations require namespaced IDs");
-      if(staged[kind].some(x=>x.id===item.id)) throw new Error("Registration conflict: "+item.id);
-      staged[kind].push(clone(item));
-    }
-  }
-  validateConfiguration(staged);
-  for(const kind of kinds) registered[kind]=staged[kind];
-}
-async function saveConfiguration(next) {
+function registerBundle(bundle){return registry.register(bundle);}
+async function saveConfiguration(next){
   requireGM();
-  const merged=empty();
-  for(const kind of kinds) {
-    if(!Array.isArray(next[kind])) throw new Error("Missing "+kind);
-    if(new Set(next[kind].map(x=>x.id)).size!==next[kind].length) throw new Error("Duplicate IDs in "+kind);
-    merged[kind]=[...new Map([...registered[kind],...next[kind]].map(x=>[x.id,x])).values()];
-  }
-  if(next.schemaVersion!==1) throw new Error("Unsupported schema version");
-  validateConfiguration(merged);
-  await game.settings.set(ID,"configuration",clone(next));
+  const normalized=normalizeBundle(next);
+  validateConfiguration(overlayBundles(registry.snapshot(),normalized));
+  await game.settings.set(ID,"configuration",normalized);
 }
+function profileBundle(c,id){return exportSubset(c,{profiles:[id]});}
 export function collectUsedNames(profile,scene,scenes,actors) {
   const mode=profile.duplicateMode??"allow";
   if(mode==="allow") return [];
@@ -58,9 +40,10 @@ export function handlePreCreate(token,data,options,userId,env) {
     if(!actor||actor.getFlag(ID,"generated")?.permanent) return;
     const assignment=actor.getFlag(ID,"assignment");
     if(!assignment?.enabled) return;
-    const profile=env.configuration.profiles.find(p=>p.id===assignment.profileId);
-    if(!profile||profile.enabled===false||profile.automatic!==true) return;
-    const result=generateNPC(env.configuration,profile.id,{originalName:actor.name,usedNames:collectUsedNames(profile,token.parent,env.scenes,env.actors),rng:env.rng});
+    const c=profileBundle(env.configuration,assignment.profileId);
+    const profile=resolvedProfile(c,assignment.profileId);
+    if(profile.enabled===false||profile.automatic!==true)return;
+    const result=generateNPC(c,profile.id,{originalName:actor.name,usedNames:collectUsedNames(profile,token.parent,env.scenes,env.actors),rng:env.rng});
     token.updateSource(buildTokenPatch(result,env.uuid(),env.timestamp()));
   } catch(error) {env.warn(error);}
 }
@@ -68,8 +51,7 @@ async function placeNPC(actor,profileId,{scene=canvas.scene,x=0,y=0,locked={}}={
   requireGM();
   if(!actor||actor.isToken||!game.actors.has(actor.id)||!scene) throw new Error("A world actor and scene are required");
   if(!Number.isFinite(x)||!Number.isFinite(y)) throw new Error("Invalid token coordinates");
-  const c=config(),p=c.profiles.find(p=>p.id===profileId);
-  if(!p) throw new Error("Unknown profile");
+  const c=profileBundle(config(),profileId),p=resolvedProfile(c,profileId);
   const result=generateNPC(c,profileId,{locked,originalName:actor.name,usedNames:collectUsedNames(p,scene,game.scenes,game.actors)});
   const data=actor.prototypeToken.toObject();
   delete data._id; delete data.delta;
@@ -121,7 +103,7 @@ async function previewDialog() {
     ok:{label:"Generate",callback:(_e,b)=>({profile:b.form.elements.profile.value,locked:JSON.parse(b.form.elements.locks.value)})},rejectClose:false
   });
   if(!selection) return;
-  const result=generateNPC(config(),selection.profile,{locked:selection.locked});
+  const result=generateNPC(profileBundle(config(),selection.profile),selection.profile,{locked:selection.locked});
   await foundry.applications.api.DialogV2.prompt({window:{title:result.name},content:'<pre style="white-space:pre-wrap">'+escapeHTML(JSON.stringify(result,null,2))+'</pre>',ok:{label:"Close"},rejectClose:false});
 }
 async function browseDialog() {
@@ -198,16 +180,21 @@ export function installFoundryBridge() {
     }
     game.settings.registerMenu(ID,"dashboard",{name:"Foundry Token Generator",label:"Open dashboard",hint:"Configure profiles, import images and preview NPCs",icon:"fas fa-users",type:DashboardMenu,restricted:true});
     const api=Object.freeze({
-      version:"0.1.0",
+      version:"0.2.0",apiVersion:"1.1.0",
       registerBundle,
       registerProfile:profile=>registerBundle({schemaVersion:1,profiles:[profile]}),
       registerImagePool:pool=>registerBundle({schemaVersion:1,imagePools:[pool]}),
       registerNamePool:pool=>registerBundle({schemaVersion:1,namePools:[pool]}),
-      validateConfiguration,mergeBundles,
+      registerValuePool:pool=>registerBundle({schemaVersion:1,valuePools:[pool]}),
+      registerAttributeDefinition:definition=>registerBundle({schemaVersion:1,attributeDefinitions:[definition]}),
+      registerRules:ruleSet=>registerBundle({schemaVersion:1,ruleSets:[ruleSet]}),
+      validateConfiguration,mergeBundles,exportSubset,
+      getEffectiveConfiguration:()=>{requireGM();return config();},
+      getResolvedProfile:id=>{requireGM();return resolvedProfile(profileBundle(config(),id),id);},
       getRegisteredProfiles:()=>clone(config().profiles),
       getConfiguration:()=>{requireGM();return clone(game.settings.get(ID,"configuration"));},
       saveConfiguration,
-      generateNPC:(profileId,options)=>{requireGM();return generateNPC(config(),profileId,options);},
+      generateNPC:(profileId,options)=>{requireGM();return generateNPC(profileBundle(config(),profileId),profileId,options);},
       assignProfileToActor,
       placeNPC,makePermanentNPC,
       discoverImages:options=>{requireGM();return discoverImages(foundry.applications.apps.FilePicker,options);},
