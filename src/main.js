@@ -1,6 +1,7 @@
 import {generateNPC,validateConfiguration} from "./core/generator.js";
 import {discoverImages,clearImageCache} from "./images/discovery.js";
 import {createPermanentActor} from "./foundry/permanent-npc.js";
+import {mergeBundles} from "./import-export/bundle.js";
 export const ID="foundry-token-generator";
 const empty=()=>({schemaVersion:1,profiles:[],imagePools:[],namePools:[]});
 const clone=o=>structuredClone(o);
@@ -144,11 +145,32 @@ async function browseDialog() {
   });
   if(confirmed){pool.entries.push(...additions.map(path=>({path,weight:1})));await saveConfiguration(next);}
 }
+async function importDialog() {
+  requireGM();
+  const request=await foundry.applications.api.DialogV2.prompt({
+    window:{title:"Import configuration bundle"},
+    content:'<label>Conflict handling <select name="policy"><option value="skip">Skip</option><option value="replace">Replace</option><option value="rename">Rename incoming IDs</option></select></label><textarea name="bundle" rows="12" placeholder="Paste JSON bundle"></textarea>',
+    ok:{label:"Preview changes",callback:(_e,b)=>({policy:b.form.elements.policy.value,bundle:JSON.parse(b.form.elements.bundle.value)})},rejectClose:false
+  });
+  if(!request) return;
+  const before=game.settings.get(ID,"configuration");
+  const merged=mergeBundles(before,request.bundle,{policy:request.policy});
+  const confirmed=await foundry.applications.api.DialogV2.confirm({window:{title:"Apply import?"},content:'<pre style="white-space:pre-wrap">'+escapeHTML(JSON.stringify(merged.changes,null,2))+'</pre>',rejectClose:false});
+  if(confirmed){
+    if(JSON.stringify(before)!==JSON.stringify(game.settings.get(ID,"configuration"))) throw new Error("Configuration changed; repeat import");
+    await saveConfiguration(merged.configuration);
+  }
+}
+async function exportDialog() {
+  requireGM();
+  const json=JSON.stringify(game.settings.get(ID,"configuration"),null,2);
+  await foundry.applications.api.DialogV2.prompt({window:{title:"Export world configuration"},content:'<p>Copy the JSON. Image assets must be transferred separately.</p><textarea readonly rows="18">'+escapeHTML(json)+'</textarea>',ok:{label:"Close"},rejectClose:false});
+}
 async function dashboard() {
   requireGM();
   const action=await foundry.applications.api.DialogV2.prompt({
     window:{title:"Foundry Token Generator — development dashboard"},
-    content:'<select name="action"><option value="edit">Edit / import JSON configuration</option><option value="assign">Assign profile to actor</option><option value="preview">Preview NPC</option><option value="browse">Discover images into a pool</option></select>',
+    content:'<select name="action"><option value="edit">Edit / import JSON configuration</option><option value="assign">Assign profile to actor</option><option value="preview">Preview NPC</option><option value="browse">Discover images into a pool</option><option value="import">Import bundle with conflict preview</option><option value="export">Export world bundle</option></select>',
     ok:{label:"Open",callback:(_e,b)=>b.form.elements.action.value},rejectClose:false
   });
   try {
@@ -156,6 +178,8 @@ async function dashboard() {
     if(action==="assign") await assignDialog();
     if(action==="preview") await previewDialog();
     if(action==="browse") await browseDialog();
+    if(action==="import") await importDialog();
+    if(action==="export") await exportDialog();
   } catch(error){ui.notifications.error(error.message);}
 }
 export function installFoundryBridge() {
@@ -179,7 +203,7 @@ export function installFoundryBridge() {
       registerProfile:profile=>registerBundle({schemaVersion:1,profiles:[profile]}),
       registerImagePool:pool=>registerBundle({schemaVersion:1,imagePools:[pool]}),
       registerNamePool:pool=>registerBundle({schemaVersion:1,namePools:[pool]}),
-      validateConfiguration,
+      validateConfiguration,mergeBundles,
       getRegisteredProfiles:()=>clone(config().profiles),
       getConfiguration:()=>{requireGM();return clone(game.settings.get(ID,"configuration"));},
       saveConfiguration,

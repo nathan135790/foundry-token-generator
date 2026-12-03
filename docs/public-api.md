@@ -22,3 +22,5 @@ if(result.warning) console.warn(result.warning);
 ```
 
 If another module is unavailable, do not require its pools from an automatic profile. Missing references are validation errors. No secrets may be supplied in public configuration or generated attributes.
+
+The pure mergeBundles(existing,incoming,{policy}) method returns a validated configuration and change preview without modifying either input. Use saveConfiguration only after the GM approves the resulting changes.

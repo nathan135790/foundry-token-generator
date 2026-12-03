@@ -1,0 +1,13 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {mergeBundles} from "../src/import-export/bundle.js";
+import {validateConfiguration,generateNPC} from "../src/core/generator.js";
+const fixture=()=>JSON.parse(readFileSync(new URL("../examples/librarian.json",import.meta.url)));
+test("skip import does not overwrite",()=>{const a=fixture(),b=fixture();b.profiles[0].occupation="Other";const x=mergeBundles(a,b);assert.equal(x.configuration.profiles[0].occupation,"Librarian");assert.ok(x.changes.every(c=>c.action==="skip"));});
+test("explicit replace import overwrites",()=>{const a=fixture(),b=fixture();b.profiles[0].occupation="Other";const x=mergeBundles(a,b,{policy:"replace"});assert.equal(x.configuration.profiles[0].occupation,"Other");assert.equal(a.profiles[0].occupation,"Librarian");});
+test("rename rewrites all profile pool references",()=>{const a=fixture(),b=fixture();b.profiles[0].occupation="Scholar";const x=mergeBundles(a,b,{policy:"rename"});const p=x.configuration.profiles[1];assert.match(p.id,/-import-2$/);assert.match(p.imagePoolIds[0],/-import-2$/);assert.match(p.fallbackNamePoolIds[0],/-import-2$/);assert.match(p.rules[0].actions[0].poolId,/-import-2$/);assert.equal(generateNPC(x.configuration,p.id,{rng:()=>0}).name,"Bob the Scholar");});
+test("malformed import fails without changes",()=>{const a=fixture(),b=fixture();b.profiles[0].imagePoolIds=["missing"];const before=JSON.stringify(a);assert.throws(()=>mergeBundles(a,b,{policy:"replace"}));assert.equal(JSON.stringify(a),before);});
+test("dangerous object keys and non-JSON values rejected",()=>{const a=fixture();a.extra=JSON.parse('{"__proto__":{"x":1}}');assert.throws(()=>validateConfiguration(a),/Reserved key/);delete a.extra;a.extra=()=>1;assert.throws(()=>validateConfiguration(a),/JSON data/);});
+test("explicit private fields rejected in config and locks",()=>{const a=fixture();a.profiles[0].defaults={secrets:"private"};assert.throws(()=>validateConfiguration(a),/Private fields/);delete a.profiles[0].defaults;assert.throws(()=>generateNPC(a,a.profiles[0].id,{locked:{gmNotes:"private"}}),/Private fields/);});
+test("starter pack validates",()=>{const a=JSON.parse(readFileSync(new URL("../examples/starter.json",import.meta.url)));assert.equal(a.profiles.length,10);assert.ok(validateConfiguration(a));});

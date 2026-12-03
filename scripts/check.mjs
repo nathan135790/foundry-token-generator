@@ -6,4 +6,4 @@ function walk(dir){return readdirSync(dir,{withFileTypes:true}).flatMap(e=>e.isD
 for(const file of ["src","tests","scripts"].flatMap(walk).filter(f=>/\.(m?js)$/.test(f))) execFileSync(process.execPath,["--check",file],{stdio:"inherit"});
 const manifest=JSON.parse(readFileSync("module.json")),pkg=JSON.parse(readFileSync("package.json"));
 if(manifest.id!==pkg.name||manifest.version!==pkg.version||manifest.compatibility.minimum!=="13") throw new Error("Invalid manifest");
-validateConfiguration(JSON.parse(readFileSync("examples/librarian.json")));
+for(const file of ["examples/librarian.json","examples/starter.json"]) validateConfiguration(JSON.parse(readFileSync(file)));

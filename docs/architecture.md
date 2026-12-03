@@ -12,3 +12,5 @@ Development milestone 0.1.0. Pure ES modules, injectable RNG, no third-party run
 References: https://foundryvtt.com/api/v13/ ; https://foundryvtt.com/api/v14/ ; https://github.com/foundryvtt/dnd5e/wiki/Roll-Formulas
 
 Outstanding: full schema and registry, reusable inherited profiles, additional rule actions, advanced image editors and missing-image diagnostics, full graphical editors, private notes, runtime verification of actor conversion, system adapters, import/export conflict handling, full example content, actual runtime tests and release authorization. See compatibility.md.
+
+Bundle imports are staged and validated before storage; rename uses deterministic -import-N suffixes and rewrites supported references. Configuration must be finite plain JSON and cannot contain reserved keys or explicitly private fields. Public data is not suitable for secrets. Advanced private storage and registration of standalone rule/attribute collections are deferred.

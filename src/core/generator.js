@@ -1,4 +1,5 @@
 import {weighted} from "./weighted-selection.js";
+import {assertPublicJSON} from "./json-data.js";
 import {matches,dependencies,validateCondition,safeKey} from "./conditions.js";
 import {orderTargets} from "./dependency-resolver.js";
 import {resolveMetadata} from "../images/metadata.js";
@@ -13,6 +14,7 @@ const byId=(entries,id)=>entries.find(e=>e.id===id);
 const eligible=(entry,attrs)=>compatible(entry.attributes??{},attrs)&&matches(entry.conditions,attrs);
 const validPath=p=>typeof p==="string"&&p.trim().length>0&&!/^[a-z][a-z0-9+.-]*:/i.test(p)&&!p.startsWith("//")&&!/[\x00-\x1f]/.test(p)||typeof p==="string"&&/^https?:\/\//i.test(p);
 export function validateConfiguration(config) {
+  assertPublicJSON(config);
   if(config?.schemaVersion!==1) throw new Error("Unsupported schema version");
   for(const key of ["profiles","imagePools","namePools"]) {
     if(!Array.isArray(config[key])) throw new Error("Missing "+key);
@@ -72,6 +74,7 @@ function chooseName(ids,config,attrs,rng) {
 }
 export function generateNPC(config,profileId,{rng=Math.random,locked={},usedNames=[],originalName="NPC",maxAttempts=20}={}) {
   validateConfiguration(config);
+  assertPublicJSON(locked);
   safeRecord(locked);
   const p=byId(config.profiles,profileId);
   if(!p||p.enabled===false) throw new Error("Unknown or disabled profile: "+profileId);
