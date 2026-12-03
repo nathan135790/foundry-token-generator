@@ -1,9 +1,13 @@
 # Changelog
 
-## 0.1.0 (unreleased development)
+## 0.2.0 (development)
 
-- Pure conditional engine, weighted selection, metadata parsing, bounded attempts and validation.
-- Opt-in Foundry token hook, JSON dashboard, image discovery/cache, public bundle registration, manual placement and permanent conversion.
-- Versioned configuration bundle import/export with conflict preview; starter example profiles.
-- Automated unit and mocked integration tests; CI development ZIP.
-- No actual Foundry runtime verification, stable release, or mechanical D&D 5e adapter yet.
+- Versioned development-only release workflow and matching manifest/ZIP.
+- Typed attributes, profile inheritance, reusable rule sets, generic pools, filtering, exclusion, weight modifiers, dependency ordering, name exhaustion policies.
+- Atomic external configuration registration, dependency-aware selective exports, extended conflict handling and system adapter API.
+- Experimental D&D 5e version-aware synthetic actor mechanics and inventory, opt-in only.
+- Expanded tests and examples; actual runtime verification still outstanding.
+
+## 0.1.0 (development)
+
+- Initial conditional generation, Foundry bridge, JSON dashboard, image discovery, manual placement, permanent conversion, basic API and CI packaging.

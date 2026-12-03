@@ -203,6 +203,7 @@ export function generateNPC(config,profileId,{rng=Math.random,locked={},usedName
     }
     for(const d of p._definitions)if(!Object.hasOwn(attrs,d.key)&&Object.hasOwn(d,"default"))attrs[d.key]=structuredClone(d.default);
     checkAttributes(p,attrs,{required:true});
+    assertPublicJSON(attrs);
     const template=p.namingTemplate??"{firstName} the {occupation}";
     const name=attrs.firstName===undefined?originalName:template.replace(/\{([A-Za-z][A-Za-z0-9_-]*)\}/g,(_,k)=>Object.hasOwn(attrs,k)?String(attrs[k]):"").trim()||originalName;
     result={profileId,name,image:image.path,portrait:image.portrait??image.path,attributes:attrs,locked:{...locked},appliedRules:[...new Set(appliedRules)],schemaVersion:1};

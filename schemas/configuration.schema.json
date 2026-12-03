@@ -1,0 +1,539 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/nathan135790/foundry-token-generator/schemas/configuration.schema.json",
+  "title": "Foundry Token Generator configuration v1",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "profiles",
+    "imagePools",
+    "namePools"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "profiles": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/profile"
+      }
+    },
+    "imagePools": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/imagePool"
+      }
+    },
+    "namePools": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/namePool"
+      }
+    },
+    "valuePools": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/valuePool"
+      }
+    },
+    "attributeDefinitions": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/attribute"
+      }
+    },
+    "ruleSets": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/ruleSet"
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9][a-zA-Z0-9:_-]*$"
+    },
+    "condition": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "all"
+          ],
+          "properties": {
+            "all": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/condition"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "any"
+          ],
+          "properties": {
+            "any": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/condition"
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "not"
+          ],
+          "properties": {
+            "not": {
+              "$ref": "#/$defs/condition"
+            }
+          },
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "required": [
+            "attribute",
+            "operator"
+          ],
+          "properties": {
+            "attribute": {
+              "type": "string"
+            },
+            "operator": {
+              "enum": [
+                "equals",
+                "notEquals",
+                "in",
+                "notIn",
+                "gt",
+                "lt",
+                "gte",
+                "lte",
+                "contains",
+                "exists",
+                "notExists"
+              ]
+            },
+            "value": {}
+          },
+          "additionalProperties": false
+        }
+      ]
+    },
+    "action": {
+      "type": "object",
+      "required": [
+        "type",
+        "target"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "assign",
+            "selectFromPool",
+            "number",
+            "filterPool",
+            "excludeValues",
+            "modifyWeights"
+          ]
+        },
+        "target": {
+          "type": "string"
+        },
+        "poolId": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9:_-]*$"
+        },
+        "poolKind": {
+          "enum": [
+            "namePools",
+            "valuePools"
+          ]
+        },
+        "filter": {
+          "$ref": "#/$defs/condition"
+        },
+        "value": {},
+        "values": {
+          "type": "array"
+        },
+        "min": {
+          "type": "integer"
+        },
+        "max": {
+          "type": "integer"
+        },
+        "multiplier": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    "rule": {
+      "type": "object",
+      "required": [
+        "actions"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9:_-]*$"
+        },
+        "priority": {
+          "type": "number"
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "conditions": {
+          "$ref": "#/$defs/condition"
+        },
+        "actions": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/action"
+          }
+        }
+      }
+    },
+    "profile": {
+      "type": "object",
+      "required": [
+        "id"
+      ],
+      "anyOf": [
+        {
+          "required": [
+            "extends"
+          ]
+        },
+        {
+          "required": [
+            "occupation",
+            "imagePoolIds"
+          ]
+        }
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9:_-]*$"
+        },
+        "extends": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9:_-]*$"
+        },
+        "occupation": {
+          "type": "string",
+          "minLength": 1
+        },
+        "imagePoolIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9:_-]*$"
+          },
+          "uniqueItems": true
+        },
+        "attributeDefinitionIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9:_-]*$"
+          },
+          "uniqueItems": true
+        },
+        "ruleSetIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9:_-]*$"
+          },
+          "uniqueItems": true
+        },
+        "fallbackNamePoolIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9:_-]*$"
+          },
+          "uniqueItems": true
+        },
+        "surnamePoolIds": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-zA-Z0-9][a-zA-Z0-9:_-]*$"
+          },
+          "uniqueItems": true
+        },
+        "mode": {
+          "enum": [
+            "image-first",
+            "demographic-first"
+          ]
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/rule"
+          }
+        },
+        "imageRules": {
+          "type": "array"
+        },
+        "defaults": {
+          "type": "object"
+        },
+        "distributions": {
+          "type": "object"
+        },
+        "metadataDictionary": {
+          "type": "object"
+        },
+        "metadataPrecedence": {
+          "type": "array"
+        },
+        "enabled": {
+          "type": "boolean"
+        },
+        "automatic": {
+          "type": "boolean"
+        },
+        "namingTemplate": {
+          "type": "string"
+        },
+        "duplicateMode": {
+          "enum": [
+            "allow",
+            "scene",
+            "world",
+            "profile"
+          ]
+        },
+        "exhaustionPolicy": {
+          "enum": [
+            "suffix",
+            "allow",
+            "original",
+            "error",
+            "surname"
+          ]
+        },
+        "systemIntegration": {
+          "type": "object",
+          "required": [
+            "enabled"
+          ],
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "adapter": {
+              "type": "string",
+              "pattern": "^[a-zA-Z0-9][a-zA-Z0-9:_-]*$"
+            },
+            "options": {
+              "type": "object"
+            }
+          }
+        }
+      }
+    },
+    "attribute": {
+      "type": "object",
+      "required": [
+        "id",
+        "key",
+        "type"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9:_-]*$"
+        },
+        "key": {
+          "type": "string"
+        },
+        "type": {
+          "enum": [
+            "string",
+            "number",
+            "integer",
+            "boolean",
+            "enum",
+            "collection"
+          ]
+        },
+        "values": {
+          "type": "array"
+        },
+        "itemType": {
+          "enum": [
+            "string",
+            "number",
+            "integer",
+            "boolean"
+          ]
+        },
+        "required": {
+          "type": "boolean"
+        },
+        "min": {
+          "type": "number"
+        },
+        "max": {
+          "type": "number"
+        },
+        "default": {}
+      }
+    },
+    "ruleSet": {
+      "type": "object",
+      "required": [
+        "id",
+        "rules"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9:_-]*$"
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/rule"
+          }
+        }
+      }
+    },
+    "imagePool": {
+      "type": "object",
+      "required": [
+        "id",
+        "entries"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9:_-]*$"
+        },
+        "entries": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "path"
+            ],
+            "properties": {
+              "path": {
+                "type": "string"
+              },
+              "portrait": {
+                "type": "string"
+              },
+              "weight": {
+                "type": "number",
+                "minimum": 0
+              },
+              "attributes": {
+                "type": "object"
+              },
+              "conditions": {
+                "$ref": "#/$defs/condition"
+              }
+            }
+          }
+        }
+      }
+    },
+    "namePool": {
+      "type": "object",
+      "required": [
+        "id",
+        "entries"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9:_-]*$"
+        },
+        "entries": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "value"
+            ],
+            "properties": {
+              "value": {
+                "type": "string"
+              },
+              "weight": {
+                "type": "number",
+                "minimum": 0
+              },
+              "attributes": {
+                "type": "object"
+              },
+              "conditions": {
+                "$ref": "#/$defs/condition"
+              }
+            }
+          }
+        }
+      }
+    },
+    "valuePool": {
+      "type": "object",
+      "required": [
+        "id",
+        "entries"
+      ],
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-zA-Z0-9][a-zA-Z0-9:_-]*$"
+        },
+        "entries": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": [
+              "value"
+            ],
+            "properties": {
+              "value": {},
+              "weight": {
+                "type": "number",
+                "minimum": 0
+              },
+              "attributes": {
+                "type": "object"
+              },
+              "conditions": {
+                "$ref": "#/$defs/condition"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

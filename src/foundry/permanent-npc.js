@@ -1,6 +1,7 @@
 export async function createPermanentActor(token,{folder=null,reassociate=false}={},env) {
   const record=token?.getFlag(env.id,"generated");
   if(!record?.complete||record.permanent||token.actorLink||!token.actor) throw new Error("Select an unlinked generated NPC token");
+  if(["pending","processing"].includes(record.adapter?.status))throw new Error("NPC inventory is not finalized");
   const data=token.actor.toObject();
   delete data._id; delete data._stats;
   data.name=token.name;

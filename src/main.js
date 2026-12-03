@@ -13,6 +13,7 @@ const clone=o=>structuredClone(o);
 const requireGM=()=>{if(!game.user?.isGM) throw new Error("GM permission required");};
 const registry=createRegistry();
 const systems=createSystemRegistry();
+const pendingAutomaticInventory=new Set();
 systems.register(dnd5eAdapter);
 function systemPlan(profile,result,actor,system,rng,warn){
   try{return systems.prepare(profile,result,actor,system,rng);}
@@ -57,7 +58,9 @@ export function handlePreCreate(token,data,options,userId,env) {
     if(profile.enabled===false||profile.automatic!==true)return;
     const result=generateNPC(c,profile.id,{originalName:actor.name,usedNames:collectUsedNames(profile,token.parent,env.scenes,env.actors),rng:env.rng});
     const plan=systemPlan(profile,result,actor,env.system,env.rng,env.warn);
-    token.updateSource(buildTokenPatch(result,env.uuid(),env.timestamp(),plan));
+    const uuid=env.uuid();
+    token.updateSource(buildTokenPatch(result,uuid,env.timestamp(),plan));
+    if(plan?.record.status==="pending")env.onPendingInventory?.(uuid);
   } catch(error) {env.warn(error);}
 }
 async function placeNPC(actor,profileId,{scene=canvas.scene,x=0,y=0,locked={}}={}) {
@@ -227,11 +230,14 @@ export function installFoundryBridge() {
     if(game.user.isGM) console.info(ID,"Development dashboard: game.modules.get('"+ID+"').api.openDashboard()");
   });
   Hooks.on("createToken",(token,options,userId)=>{
-    if(game.user.isGM&&game.user.id===userId)finishInventory(token,{id:ID,resolveItem:uuid=>fromUuid(uuid),warn:error=>console.warn(ID,error)}).catch(error=>console.warn(ID,error));
+    if(!game.user.isGM||game.user.id!==userId)return;
+    const uuid=token.getFlag(ID,"generated")?.id;
+    if(!pendingAutomaticInventory.delete(uuid))return;
+    finishInventory(token,{id:ID,resolveItem:uuid=>fromUuid(uuid),warn:error=>console.warn(ID,error)}).catch(error=>console.warn(ID,error));
   });
   Hooks.on("preCreateToken",(token,data,options,userId)=>{
     try {
-      handlePreCreate(token,data,options,userId,{isGM:game.user.isGM,userId:game.user.id,enabled:game.settings.get(ID,"enabled"),configuration:config(),scenes:game.scenes,actors:game.actors,system:game.system,uuid:()=>foundry.utils.randomID(),timestamp:()=>new Date().toISOString(),warn:error=>console.warn(ID,error)});
+      handlePreCreate(token,data,options,userId,{isGM:game.user.isGM,userId:game.user.id,enabled:game.settings.get(ID,"enabled"),configuration:config(),scenes:game.scenes,actors:game.actors,system:game.system,onPendingInventory:id=>{if(pendingAutomaticInventory.size>=1000)pendingAutomaticInventory.delete(pendingAutomaticInventory.values().next().value);pendingAutomaticInventory.add(id);},uuid:()=>foundry.utils.randomID(),timestamp:()=>new Date().toISOString(),warn:error=>console.warn(ID,error)});
     } catch(error){console.warn(ID,error);}
   });
 }

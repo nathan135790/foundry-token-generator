@@ -33,11 +33,13 @@ function ensureField(source,path){
   let o=source;
   for(const k of path.split(".")){if(!o||!own(o,k))throw new Error("NPC source does not expose "+path);o=o[k];}
 }
-function prepare({options,attributes,source,preparedAC,version,rng}){
+function prepare({options,attributes,source,preparedAC,actorType,version,rng}){
+  if(actorType!=="npc")throw new Error("D&D 5e system changes require an NPC actor");
   keys(options,["hp","abilities","ac","skills","currency","languages","biography","personality","ideal","bond","flaw","alignment","cr","items","rankModifiers"],"D&D 5e options");
   const patch={},set=(path,v)=>{ensureField(source,path);patch[path]=v;};
-  const rank=options.rankModifiers?.find(r=>r.rank===attributes.rank);
   if(options.rankModifiers!==undefined&&!Array.isArray(options.rankModifiers))throw new Error("Invalid rank modifiers");
+  const rank=options.rankModifiers?.find(r=>r?.rank===attributes.rank);
+  for(const k of ["abilities","skills","currency"])if(options[k]!==undefined&&(!options[k]||typeof options[k]!=="object"||Array.isArray(options[k])))throw new Error("Invalid "+k);
   for(const rule of options.rankModifiers??[]){
     keys(rule,["rank","hpDelta","acDelta","abilityDeltas"],"rank modifier");
     if(typeof rule.rank!=="string")throw new Error("Rank modifier needs a rank");

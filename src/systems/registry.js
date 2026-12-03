@@ -15,9 +15,9 @@ export function createSystemRegistry(){
       const adapter=adapters.get(integration.adapter);
       if(!adapter)throw new Error("System adapter unavailable: "+integration.adapter);
       if(adapter.systemId!==system?.id||!adapter.supports(system.version))throw new Error("Adapter "+adapter.id+" does not support this game system/version");
-      if(!actor||actor.type!=="npc")throw new Error("System changes require an NPC actor");
+      if(!actor||typeof actor.toObject!=="function")throw new Error("System changes require a source actor");
       const source=actor.toObject();
-      const plan=adapter.prepare({options:structuredClone(integration.options??{}),attributes:structuredClone(result.attributes),source:structuredClone(source.system??{}),preparedAC:actor.system?.attributes?.ac?.value,version:system.version,rng});
+      const plan=adapter.prepare({options:structuredClone(integration.options??{}),attributes:structuredClone(result.attributes),source:structuredClone(source.system??{}),preparedAC:actor.system?.attributes?.ac?.value,actorType:actor.type,version:system.version,rng});
       assertPublicJSON(plan);
       if(!plan||typeof plan.patch!=="object"||Array.isArray(plan.patch)||!Array.isArray(plan.itemUuids??[]))throw new Error("Invalid adapter plan");
       for(const key of Object.keys(plan.patch)){

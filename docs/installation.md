@@ -1,12 +1,7 @@
-# Development installation (not stable)
+# Development installation
 
-From a successful CI run on develop/core-0.1.0 download the development-module artifact, extract its module.zip, and unpack the inner archive into Data/modules/foundry-token-generator/ so module.json is directly in that folder. Restart Foundry and enable the module in a test world. No release manifest URL exists yet.
+After a successful development release workflow, paste https://raw.githubusercontent.com/nathan135790/foundry-token-generator/main/module.json into Foundry's Add-on Modules > Install Module. Alternatively download the development-module CI artifact and extract module.zip into Data/modules/foundry-token-generator/ with module.json at the root. Restart Foundry and enable in a test world.
 
-1. In Module Settings open Foundry Token Generator. If the experimental settings menu does not work, as GM execute game.modules.get("foundry-token-generator").api.openDashboard() in the console.
-2. Copy examples/librarian.json into the JSON editor after replacing sample image paths with your own Foundry image paths. Example images are not bundled.
-3. Create a generic Librarian actor with an unlinked prototype token. Assign the profile in the dashboard.
-4. Enable Automatic NPC generation in Module Settings. Place the actor as GM.
-5. Check the token name, image, synthetic actor name and portrait. Reload and verify persistence, then confirm the source actor was not modified.
-6. Use the preview dialog for locked attribute filters. Use the API for manual placement and conversion.
+In Module Settings open Foundry Token Generator (GM). Import examples/librarian.json or examples/advanced.json, replacing sample image paths with actual images. Create an unlinked generic Librarian or Guard actor, assign the corresponding profile, enable automatic generation globally and in the profile. Place the actor as GM. Verify the source actor is unchanged and reload the scene. Test previews, permanent conversion and optional D&D 5e adapter separately. Mechanical changes are disabled in example configurations.
 
-This is an experimental build; use a disposable test world and back up real worlds. V13/V14 runtime testing is outstanding.
+Use disposable test worlds until runtime verification is complete. See releases.md and compatibility.md.
