@@ -99,6 +99,7 @@ function validateExpanded(c){
     if(!["allow","scene","world","profile"].includes(p.duplicateMode??"allow"))throw new Error("Invalid duplicate mode");
     if(!["suffix","allow","original","error","surname"].includes(p.exhaustionPolicy??"suffix"))throw new Error("Invalid exhaustion policy");
     if(p.exhaustionPolicy==="surname"&&(!Array.isArray(p.surnamePoolIds)||!p.surnamePoolIds.length||p.surnamePoolIds.some(id=>!byId(c.namePools,id))))throw new Error("Missing surname pools");
+    if(p.systemIntegration!==undefined){const s=p.systemIntegration;if(!s||typeof s!=="object"||Array.isArray(s)||typeof s.enabled!=="boolean"||s.enabled&&(typeof s.adapter!=="string"||!s.adapter.includes(":"))||s.options!==undefined&&(!s.options||typeof s.options!=="object"||Array.isArray(s.options)))throw new Error("Invalid system integration");}
     if(p.imageRules!==undefined&&!Array.isArray(p.imageRules))throw new Error("Invalid image rules");
     for(const rule of p.imageRules??[]){
       if(rule.conditions)validateCondition(rule.conditions);

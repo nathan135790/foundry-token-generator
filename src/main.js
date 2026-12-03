@@ -4,11 +4,20 @@ import {createPermanentActor} from "./foundry/permanent-npc.js";
 import {mergeBundles,exportSubset} from "./import-export/bundle.js";
 import {emptyConfiguration,normalizeBundle,resolvedProfile} from "./core/configuration.js";
 import {createRegistry,overlayBundles} from "./api/registry.js";
+import {createSystemRegistry,assignSystemPaths} from "./systems/registry.js";
+import {dnd5eAdapter} from "./systems/dnd5e/adapter.js";
+import {finishInventory} from "./foundry/system-integration.js";
 export const ID="foundry-token-generator";
 const empty=emptyConfiguration;
 const clone=o=>structuredClone(o);
 const requireGM=()=>{if(!game.user?.isGM) throw new Error("GM permission required");};
 const registry=createRegistry();
+const systems=createSystemRegistry();
+systems.register(dnd5eAdapter);
+function systemPlan(profile,result,actor,system,rng,warn){
+  try{return systems.prepare(profile,result,actor,system,rng);}
+  catch(error){warn(error);return {patch:{},record:{id:profile.systemIntegration?.adapter??"unknown",status:"skipped"}};}
+}
 const escapeHTML=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"})[c]);
 function config() {
   return overlayBundles(registry.snapshot(),game.settings.get(ID,"configuration")??empty());
@@ -28,9 +37,12 @@ export function collectUsedNames(profile,scene,scenes,actors) {
   const relevant=d=>mode!=="profile"||d.getFlag(ID,"generated")?.profileId===profile.id;
   return [...tokens.filter(relevant).map(t=>t.name),...(mode==="scene"?[]:Array.from(actors).filter(relevant).map(a=>a.name))].filter(n=>typeof n==="string");
 }
-export function buildTokenPatch(result,uuid,timestamp) {
+export function buildTokenPatch(result,uuid,timestamp,plan=null){
   const record={...clone(result),id:uuid,timestamp,complete:true,permanent:false};
-  return {name:result.name,"texture.src":result.image,"delta.name":result.name,"delta.img":result.portrait,["flags."+ID+".generated"]:record};
+  if(plan)record.adapter=clone(plan.record);
+  const patch={name:result.name,"texture.src":result.image,"delta.name":result.name,"delta.img":result.portrait,["flags."+ID+".generated"]:record};
+  for(const [key,v] of Object.entries(plan?.patch??{}))patch["delta.system."+key]=v;
+  return patch;
 }
 export function handlePreCreate(token,data,options,userId,env) {
   if(!env.isGM||env.userId!==userId||!env.enabled) return;
@@ -44,7 +56,8 @@ export function handlePreCreate(token,data,options,userId,env) {
     const profile=resolvedProfile(c,assignment.profileId);
     if(profile.enabled===false||profile.automatic!==true)return;
     const result=generateNPC(c,profile.id,{originalName:actor.name,usedNames:collectUsedNames(profile,token.parent,env.scenes,env.actors),rng:env.rng});
-    token.updateSource(buildTokenPatch(result,env.uuid(),env.timestamp()));
+    const plan=systemPlan(profile,result,actor,env.system,env.rng,env.warn);
+    token.updateSource(buildTokenPatch(result,env.uuid(),env.timestamp(),plan));
   } catch(error) {env.warn(error);}
 }
 async function placeNPC(actor,profileId,{scene=canvas.scene,x=0,y=0,locked={}}={}) {
@@ -57,9 +70,12 @@ async function placeNPC(actor,profileId,{scene=canvas.scene,x=0,y=0,locked={}}={
   delete data._id; delete data.delta;
   Object.assign(data,{actorId:actor.id,actorLink:false,x,y,name:result.name});
   data.texture={...data.texture,src:result.image};
+  const plan=systemPlan(p,result,actor,game.system,Math.random,error=>{console.warn(ID,error);ui.notifications.warn("NPC system integration skipped: "+error.message);});
   data.delta={name:result.name,img:result.portrait};
-  data.flags={...data.flags,[ID]:{generated:{...result,id:foundry.utils.randomID(),timestamp:new Date().toISOString(),complete:true,permanent:false}}};
+  if(plan&&Object.keys(plan.patch).length)data.delta.system=assignSystemPaths({},plan.patch);
+  data.flags={...data.flags,[ID]:{generated:buildTokenPatch(result,foundry.utils.randomID(),new Date().toISOString(),plan)["flags."+ID+".generated"]}};
   const [token]=await scene.createEmbeddedDocuments("Token",[data]);
+  if(token)await finishInventory(token,{id:ID,resolveItem:uuid=>fromUuid(uuid),warn:error=>console.warn(ID,error)});
   return token;
 }
 async function makePermanentNPC(token,options={}) {
@@ -188,6 +204,9 @@ export function installFoundryBridge() {
       registerValuePool:pool=>registerBundle({schemaVersion:1,valuePools:[pool]}),
       registerAttributeDefinition:definition=>registerBundle({schemaVersion:1,attributeDefinitions:[definition]}),
       registerRules:ruleSet=>registerBundle({schemaVersion:1,ruleSets:[ruleSet]}),
+      registerSystemAdapter:adapter=>systems.register(adapter),
+      getRegisteredSystemAdapters:()=>systems.list(),
+      previewSystemIntegration:(actor,profileId,result)=>{requireGM();return systems.prepare(resolvedProfile(profileBundle(config(),profileId),profileId),result,actor,game.system);},
       validateConfiguration,mergeBundles,exportSubset,
       getEffectiveConfiguration:()=>{requireGM();return config();},
       getResolvedProfile:id=>{requireGM();return resolvedProfile(profileBundle(config(),id),id);},
@@ -207,9 +226,12 @@ export function installFoundryBridge() {
     Hooks.callAll(ID+".ready",game.modules.get(ID).api);
     if(game.user.isGM) console.info(ID,"Development dashboard: game.modules.get('"+ID+"').api.openDashboard()");
   });
+  Hooks.on("createToken",(token,options,userId)=>{
+    if(game.user.isGM&&game.user.id===userId)finishInventory(token,{id:ID,resolveItem:uuid=>fromUuid(uuid),warn:error=>console.warn(ID,error)}).catch(error=>console.warn(ID,error));
+  });
   Hooks.on("preCreateToken",(token,data,options,userId)=>{
     try {
-      handlePreCreate(token,data,options,userId,{isGM:game.user.isGM,userId:game.user.id,enabled:game.settings.get(ID,"enabled"),configuration:config(),scenes:game.scenes,actors:game.actors,uuid:()=>foundry.utils.randomID(),timestamp:()=>new Date().toISOString(),warn:error=>console.warn(ID,error)});
+      handlePreCreate(token,data,options,userId,{isGM:game.user.isGM,userId:game.user.id,enabled:game.settings.get(ID,"enabled"),configuration:config(),scenes:game.scenes,actors:game.actors,system:game.system,uuid:()=>foundry.utils.randomID(),timestamp:()=>new Date().toISOString(),warn:error=>console.warn(ID,error)});
     } catch(error){console.warn(ID,error);}
   });
 }
